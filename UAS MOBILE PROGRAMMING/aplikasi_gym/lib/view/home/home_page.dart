@@ -1,152 +1,85 @@
 import 'package:flutter/material.dart';
+import 'schedule_home_section.dart';
 import 'package:get/get.dart';
-import 'package:aplikasi_gym/controller/auth_controller.dart'; 
-import 'package:aplikasi_gym/view/profile_page.dart';
-import 'package:aplikasi_gym/view/workout/category_exercise_page.dart';
-import 'package:aplikasi_gym/view/workout/workout_log_page.dart'; 
+import 'package:aplikasi_gym/view/workout/catalog_page.dart';
+import 'package:aplikasi_gym/view/workout/workout_log_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final authC = Get.find<AuthController>();
-
     return Scaffold(
       backgroundColor: const Color(0xFF1C1C1E),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           children: [
-    
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // === HEADER ===
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Obx(() {
-                        final userName = authC.currentUser.value?.fullName ?? "GYM BRO";
-                        return Text(
-                          "HELLO ${userName.toUpperCase()}",
-                          style: const TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.w500),
-                        );
-                      }
-                    ),
-                    const Text(
-                      "Welcome Back!",
-                      style: TextStyle(fontSize: 28, color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                Text(
+                  'HELLO GYM BRO',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-                GestureDetector(
-                  onTap: () => Get.to(() => const ProfilePage()),
-                  child: const CircleAvatar(
-                    radius: 25,
-                    backgroundColor: Color(0xFF00F0FF),
-                    child: Icon(Icons.person, color: Colors.black, size: 30),
+                Text(
+                  'Welcome Back!',
+                  style: TextStyle(
+                    fontSize: 28,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 30),
 
-            Obx(() {
-              final user = authC.currentUser.value;
-              if (user == null) return const SizedBox();
+            const SizedBox(height: 20),
+            _todaySchedule(context),
 
-              double progress = (user.currentXp / user.maxXp).clamp(0.0, 1.0);
-
-              return Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [const Color(0xFF2C2C2E), const Color(0xFF000000)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF00F0FF).withOpacity(0.3)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text("LEVEL: ${user.level.toUpperCase()}", 
-                          style: const TextStyle(color: Color(0xFF00F0FF), fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text("${user.currentXp} / ${user.maxXp} XP", 
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                 
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 10,
-                        backgroundColor: Colors.grey[800],
-                        color: const Color(0xFF00F0FF),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "Keep pushing! You need ${user.maxXp - user.currentXp} XP more to level up.",
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
-                  ],
-                ),
-              );
-            }),
-            
-            const SizedBox(height: 30),
-
-          
+            const SizedBox(height: 10),
             Text(
-              "Start Your Training",
+              'Start Your Training',
               style: TextStyle(
                 fontSize: 20,
-                color: Colors.white.withOpacity(0.9),
+                color: Colors.white.withValues(alpha: 0.9),
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 20),
 
-        
             _buildMenuCard(
-              "All Exercise & Recipes",
+              'Semua Latihan',
               Icons.fitness_center,
-              () => Get.to(() => CategoryExercisePage()),
+              () => Get.to(() => const CatalogPage()),
             ),
 
-          
             _buildMenuCard(
-              "Workout History & Logs",
+              'Workout History & Logs',
               Icons.history,
-              () => Get.to(() => const WorkoutLogPage()), 
+              () => Get.to(() => const WorkoutLogPage()),
             ),
 
-         
             _buildMenuCard(
-              "Health Tips",
-              Icons.healing,
-              () => Get.snackbar("Info", "Coming Soon!"),
+              'Favorit Latihan',
+              Icons.favorite,
+              () => Get.to(() => const CatalogPage(favoritesOnly: true)),
             ),
+
             const SizedBox(height: 50),
           ],
         ),
       ),
 
-   
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 0,
         onTap: (index) {
           if (index == 1) {
-             Get.to(() => const WorkoutLogPage());
-          } else if (index == 2) {
-             Get.to(() => const ProfilePage());
+            Get.to(() => const WorkoutLogPage());
           }
         },
         backgroundColor: const Color(0xFF1C1C1E),
@@ -155,19 +88,23 @@ class HomePage extends StatelessWidget {
         showUnselectedLabels: true,
         type: BottomNavigationBarType.fixed,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
-          BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: "History"), 
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.bar_chart),
+            label: 'History',
+          ),
         ],
       ),
     );
   }
 
+  Widget _todaySchedule(BuildContext context) => const ScheduleHomeSection();
+
   Widget _buildMenuCard(String title, IconData icon, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 100, 
+        height: 100,
         margin: const EdgeInsets.only(bottom: 15),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         decoration: BoxDecoration(
@@ -175,7 +112,6 @@ class HomePage extends StatelessWidget {
           color: const Color(0xFF2C2C2E),
           border: Border.all(color: Colors.white10),
         ),
-        
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -184,8 +120,8 @@ class HomePage extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00F0FF).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(15)
+                    color: const Color(0xFF00F0FF).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(15),
                   ),
                   child: Icon(icon, size: 30, color: const Color(0xFF00F0FF)),
                 ),

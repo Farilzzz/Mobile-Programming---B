@@ -9,29 +9,39 @@ class CategoryExercisePage extends StatelessWidget {
   final List<String> categories = [
     'chest',
     'back',
+    'lats',
+    'traps',
     'biceps',
     'triceps',
     'legs',
+    'calves',
     'abdominals',
     'shoulders',
   ];
 
- 
+  String _categoryLabel(String muscle) {
+    if (muscle == 'back') return 'Back (Middle Back)';
+    if (muscle == 'legs') return 'Legs (Quadriceps)';
+    return muscle
+        .split('_')
+        .map((word) => '${word[0].toUpperCase()}${word.substring(1)}')
+        .join(' ');
+  }
+
   CategoryExercisePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-    
       backgroundColor: Color(0xFF121212),
       appBar: AppBar(
         title: Text(
           "All Exercise",
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.transparent, 
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false, 
+        centerTitle: false,
         iconTheme: IconThemeData(color: Colors.white),
       ),
       body: ListView.builder(
@@ -42,18 +52,18 @@ class CategoryExercisePage extends StatelessWidget {
 
           return GestureDetector(
             onTap: () {
+              controller.runFilter('');
               controller.fetchExercises(muscle);
-              controller.runFilter("");
               Get.to(() => ListAllExercisePage(categoryName: muscle));
             },
             child: Container(
-              margin: EdgeInsets.only(bottom: 20), 
-              height: 160, 
+              margin: EdgeInsets.only(bottom: 20),
+              height: 160,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.5),
+                    color: Colors.black.withValues(alpha: 0.5),
                     blurRadius: 8,
                     offset: Offset(0, 4),
                   ),
@@ -63,17 +73,15 @@ class CategoryExercisePage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 child: Stack(
                   children: [
-                
                     Positioned.fill(
                       child: Image.asset(
                         controller.getImageAsset(muscle),
-                        fit: BoxFit.cover, 
+                        fit: BoxFit.cover,
                         errorBuilder: (c, e, s) =>
                             Container(color: Colors.grey),
                       ),
                     ),
 
-      
                     Positioned.fill(
                       child: Container(
                         decoration: BoxDecoration(
@@ -82,8 +90,12 @@ class CategoryExercisePage extends StatelessWidget {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withOpacity(0.1), // Atas bening
-                              Colors.black.withOpacity(0.8), // Bawah gelap
+                              Colors.black.withValues(
+                                alpha: 0.1,
+                              ), // Atas bening
+                              Colors.black.withValues(
+                                alpha: 0.8,
+                              ), // Bawah gelap
                             ],
                             stops: [0.4, 0.7, 1.0],
                           ),
@@ -91,14 +103,11 @@ class CategoryExercisePage extends StatelessWidget {
                       ),
                     ),
 
-
                     Positioned(
                       bottom: 20,
                       left: 20,
                       child: Text(
-                        muscle.isNotEmpty
-                            ? "${muscle[0].toUpperCase()}${muscle.substring(1)}" // Capitalize first letter
-                            : muscle,
+                        _categoryLabel(muscle),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 24, // Font gede
