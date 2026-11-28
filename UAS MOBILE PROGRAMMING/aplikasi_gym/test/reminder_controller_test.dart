@@ -57,6 +57,9 @@ void main() {
       expect(c.reminderWarning, isNotEmpty);
       expect(await c.delete('s'), true);
       expect(await repo.watch().first, isEmpty);
+      expect(c.reminderWarning, contains('dihapus'));
+      expect(c.reminderWarning, contains('buka ulang'));
+      expect(c.reminderWarning, isNot(contains('simpan ulang')));
       expect(reminders.calls, ['save:s', 'delete:s']);
     },
   );

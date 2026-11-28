@@ -57,6 +57,8 @@ void main() {
       expect(calls.where((c) => c.method == 'initialize').length, 1);
       final schedule = calls.singleWhere((c) => c.method == 'zonedSchedule');
       expect(schedule.arguments['payload'], 'schedule:s');
+      expect(schedule.arguments['title'], 'GetFitGym — Waktunya Latihan!');
+      expect(schedule.arguments['body'], 'Gym • Jam 00:15 • 30 menit lagi');
       expect(schedule.arguments['scheduledDateTime'], contains('23:45:00'));
       expect(
         calls.indexOf(schedule),
@@ -86,12 +88,42 @@ void main() {
             const MethodChannel('dexterous.com/flutter/local_notifications'),
             (call) async {
               calls.add(call);
+              if (call.method == 'pendingNotificationRequests') {
+                return [
+                  {
+                    'id': 91,
+                    'title': '',
+                    'body': '',
+                    'payload': 'schedule:deleted',
+                  },
+                  {'id': 92, 'title': '', 'body': '', 'payload': 'unrelated'},
+                ];
+              }
               return false;
             },
           );
       calls.clear();
       await expectLater(service.sync(s), throwsStateError);
       expect(calls.first.method, 'cancel');
+      expect(calls.where((c) => c.method == 'zonedSchedule'), isEmpty);
+      calls.clear();
+      await service.reconcile([]);
+      expect(
+        calls.where((c) => c.method == 'cancel').map((c) => c.arguments['id']),
+        [91],
+      );
+      expect(
+        calls.where((c) => c.method == 'requestNotificationsPermission'),
+        isEmpty,
+      );
+      calls.clear();
+      // A denied enabled schedule must not prevent cleanup of disabled ones.
+      await expectLater(service.reconcile([s, disabled]), throwsStateError);
+      expect(calls.where((c) => c.method == 'cancel').length, 15);
+      expect(
+        calls.where((c) => c.method == 'requestNotificationsPermission'),
+        isEmpty,
+      );
       expect(calls.where((c) => c.method == 'zonedSchedule'), isEmpty);
       await expectLater(service.showImmediateNotification(), throwsStateError);
       expect(calls.where((c) => c.method == 'show'), isEmpty);
@@ -117,6 +149,28 @@ void main() {
       );
     },
   );
+  test('weekly advance preserves local workout time across DST', () {
+    final zone = tz.getLocation('America/New_York');
+    // Seven calendar days, not a 168-hour addition across spring forward.
+    expect(
+      NotificationService.nextReminder(
+        tz.TZDateTime(zone, 2026, 3, 1, 9),
+        7,
+        480,
+        30,
+      ),
+      tz.TZDateTime(zone, 2026, 3, 8, 7, 30),
+    );
+    expect(
+      NotificationService.nextReminder(
+        tz.TZDateTime(zone, 2026, 10, 25, 9),
+        7,
+        480,
+        30,
+      ),
+      tz.TZDateTime(zone, 2026, 11, 1, 7, 30),
+    );
+  });
   test('ids use full schedule id and weekday and remain stable', () {
     final ids = <int>{};
     for (final id in ['sched_123_a', 'sched_123_b']) {

@@ -16,13 +16,7 @@ void main() async {
     await notifications.initialize();
     if (notifications.supported) {
       final schedules = await LocalScheduleRepository().watch().first;
-      for (final schedule in schedules) {
-        try {
-          await notifications.sync(schedule, requestPermission: false);
-        } catch (e) {
-          debugPrint('Pengingat ${schedule.id} belum tersinkron: $e');
-        }
-      }
+      await notifications.reconcile(schedules);
     }
   } catch (e) {
     debugPrint('Pengingat belum tersedia: $e');

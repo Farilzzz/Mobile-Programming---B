@@ -111,39 +111,73 @@ class NotificationService implements WorkoutReminders {
             )
           : Future.value();
     }
+    return _serial(() => _sync(s, requestPermission: requestPermission));
+  }
+
+  Future<void> _sync(
+    WorkoutSchedule s, {
+    required bool requestPermission,
+  }) async {
+    await initialize();
+    await _cancel(s.id);
+    if (!s.reminderEnabled || s.workoutMinutes == null) return;
+    final allowed = requestPermission
+        ? await this.requestPermission()
+        : await _android!.areNotificationsEnabled() ?? false;
+    if (!allowed) throw StateError('Izin notifikasi belum diberikan');
+    await _zone();
+    try {
+      for (final day in s.weekdays) {
+        await _plugin.zonedSchedule(
+          notificationId(s.id, day),
+          'GetFitGym — Waktunya Latihan!',
+          '${s.name} • Jam ${(s.workoutMinutes! ~/ 60).toString().padLeft(2, "0")}:${(s.workoutMinutes! % 60).toString().padLeft(2, "0")} • ${s.reminderMinutes == 0 ? "Mulai sekarang" : "${s.reminderMinutes} menit lagi"}',
+          nextReminder(
+            tz.TZDateTime.now(tz.local),
+            day,
+            s.workoutMinutes!,
+            s.reminderMinutes,
+          ),
+          _details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+          payload: 'schedule:${s.id}',
+        );
+      }
+    } catch (_) {
+      await _cancel(s.id);
+      rethrow;
+    }
+  }
+
+  /// Rebuild persisted schedules and remove orphan alarms after a failed delete.
+  /// Keep the whole reconciliation in the same queue as edits and deletes.
+  Future<void> reconcile(List<WorkoutSchedule> schedules) {
+    if (!supported) return Future.value();
     return _serial(() async {
       await initialize();
-      await _cancel(s.id);
-      if (!s.reminderEnabled || s.workoutMinutes == null) return;
-      final allowed = requestPermission
-          ? await this.requestPermission()
-          : await _android!.areNotificationsEnabled() ?? false;
-      if (!allowed) throw StateError('Izin notifikasi belum diberikan');
-      await _zone();
-      try {
-        for (final day in s.weekdays) {
-          await _plugin.zonedSchedule(
-            notificationId(s.id, day),
-            'Waktunya latihan',
-            '${s.name} • ${s.reminderMinutes == 0 ? "Mulai sekarang" : "${s.reminderMinutes} menit lagi"}',
-            nextReminder(
-              tz.TZDateTime.now(tz.local),
-              day,
-              s.workoutMinutes!,
-              s.reminderMinutes,
-            ),
-            _details,
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-            uiLocalNotificationDateInterpretation:
-                UILocalNotificationDateInterpretation.absoluteTime,
-            matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-            payload: 'schedule:${s.id}',
-          );
+      final ids = schedules.map((s) => s.id).toSet();
+      Object? failure;
+      for (final pending in await _plugin.pendingNotificationRequests()) {
+        final id = _payloadId(pending.payload);
+        if (id != null && !ids.contains(id)) {
+          try {
+            await _plugin.cancel(pending.id);
+          } catch (e) {
+            failure = e;
+          }
         }
-      } catch (_) {
-        await _cancel(s.id);
-        rethrow;
       }
+      for (final schedule in schedules) {
+        try {
+          await _sync(schedule, requestPermission: false);
+        } catch (e) {
+          failure = e;
+        }
+      }
+      if (failure != null) throw failure;
     });
   }
 

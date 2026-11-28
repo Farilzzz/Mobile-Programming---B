@@ -84,12 +84,14 @@ class ScheduleController extends ChangeNotifier {
   Future<bool> delete(String id) => _write(
     () => repository.delete(id),
     () => reminders.cancelWorkoutReminders(id),
+    deleting: true,
   );
 
   Future<bool> _write(
     Future<void> Function() operation,
-    Future<void> Function() notify,
-  ) async {
+    Future<void> Function() notify, {
+    bool deleting = false,
+  }) async {
     if (_disposed || saving) return false;
     final generation = _generation;
     saving = true;
@@ -101,8 +103,9 @@ class ScheduleController extends ChangeNotifier {
       try {
         await notify();
       } catch (_) {
-        reminderWarning =
-            'Data jadwal tersimpan. Pengingat gagal diperbarui; periksa izin notifikasi dan coba simpan ulang.';
+        reminderWarning = deleting
+            ? 'Jadwal dihapus. Pengingat lama gagal dibatalkan; buka ulang aplikasi untuk mencoba pembatalan kembali.'
+            : 'Data jadwal tersimpan. Pengingat gagal diperbarui; periksa izin notifikasi dan coba simpan ulang.';
       }
       if (_disposed || generation != _generation) return false;
       return true;
